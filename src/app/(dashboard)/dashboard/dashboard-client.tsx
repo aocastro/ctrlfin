@@ -43,10 +43,10 @@ export default function DashboardClient({ userId }: { userId: string }) {
       .catch(() => setLoading(false));
   }, []);
 
-  const totalBalance = families.reduce(
+  const totalBalance = (families ?? []).reduce(
     (sum, f) =>
       sum +
-      f.accounts.reduce((accSum, a) => accSum + Number(a.balance), 0),
+      (f.accounts ?? []).reduce((accSum, a) => accSum + Number(a.balance ?? 0), 0),
     0
   );
 
@@ -124,8 +124,8 @@ export default function DashboardClient({ userId }: { userId: string }) {
           <div className="flex items-center gap-1.5">
             <TrendingUp className="w-3.5 h-3.5" />
             <span>
-              {families.reduce((s, f) => s + f.accounts.length, 0)} conta
-              {families.reduce((s, f) => s + f.accounts.length, 0) !== 1 ? "s" : ""}
+              {(families ?? []).reduce((s, f) => s + (f.accounts?.length ?? 0), 0)} conta
+              {(families ?? []).reduce((s, f) => s + (f.accounts?.length ?? 0), 0) !== 1 ? "s" : ""}
             </span>
           </div>
         </div>
