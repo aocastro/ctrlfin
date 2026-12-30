@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          String    @default("USER") // USER, ADMIN, FAMILY_ADMIN
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+  familyMembers FamilyMember[]
+  invitations Invitation[] @relation("InvitedUser")
+  createdInvitations Invitation[] @relation("InviterUser")
+  createdFamilies Family[]
+
+  @@map("users")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires     DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model Family {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  members     FamilyMember[]
+  accounts    FinancialAccount[]
+  transactions Transaction[]
+  categories  Category[]
+  budgets     Budget[]
+  invitations Invitation[]
+
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@map("families")
+}
+
+model FamilyMember {
+  id        String   @id @default(cuid())
+  familyId  String
+  userId    String
+  role      String   @default("MEMBER") // ADMIN, MEMBER, VIEWER
+  joinedAt  DateTime @default(now())
+  invitedBy String?
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, userId])
+  @@map("family_members")
+}
+
+model Invitation {
+  id        String   @id @default(cuid())
+  familyId  String
+  email     String
+  role      String   @default("MEMBER")
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  invitedById String
+
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  invitedBy User @relation("InviterUser", fields: [invitedById], references: [id], onDelete: Cascade)
+  user     User? @relation("InvitedUser", fields: [email], references: [email], onDelete: SetNull)
+
+  @@map("invitations")
+}
+
+model FinancialAccount {
+  id          String   @id @default(cuid())
+  familyId    String
+  name        String
+  type        String   // CHECKING, SAVINGS, CREDIT_CARD, CASH, INVESTMENT
+  balance     Decimal  @default(0) @db.Decimal(12, 2)
+  color       String?  @default("#3B82F6")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  family       Family         @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@map("financial_accounts")
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  familyId    String
+  name        String
+  type        String   // INCOME, EXPENSE
+  icon        String?
+  color       String?  @default("#6B7280")
+  parentId    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  family   Family?       @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  parent   Category?     @relation("CategoryToCategory", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[]    @relation("CategoryToCategory")
+  transactions Transaction[]
+  budgets Budget[]
+
+  @@unique([familyId, name, type])
+  @@map("categories")
+}
+
+model Transaction {
+  id              String      @id @default(cuid())
+  familyId        String
+  accountId       String
+  categoryId      String?
+  description     String
+  amount          Decimal     @db.Decimal(12, 2)
+  type            String      // INCOME, EXPENSE
+  status          String      @default("PENDING") // PENDING, PAID, CANCELLED
+  dueDate         DateTime
+  paidDate        DateTime?
+  recurrence      String?     @default("NONE") // NONE, MONTHLY, YEARLY, WEEKLY
+  parentId        String?
+  attachmentUrl   String?
+  notes           String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  family    Family           @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  account   FinancialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  category  Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  parent    Transaction?     @relation("TransactionToTransaction", fields: [parentId], references: [id], onDelete: NoAction)
+  children  Transaction[]    @relation("TransactionToTransaction")
+
+  @@index([familyId, dueDate])
+  @@index([familyId, type])
+  @@index([familyId, status])
+  @@map("transactions")
+}
+
+model Budget {
+  id          String   @id @default(cuid())
+  familyId    String
+  categoryId  String
+  amount      Decimal  @db.Decimal(12, 2)
+  month       DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  family    Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  category  Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([familyId, categoryId, month])
+  @@map("budgets")
+}
