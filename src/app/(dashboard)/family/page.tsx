@@ -2,7 +2,15 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Users, Trash2, Mail, Crown } from "lucide-react";
+import {
+  Plus,
+  Users,
+  Trash2,
+  Mail,
+  Crown,
+  ChevronRight,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface Family {
   id: string;
@@ -78,10 +86,14 @@ export default function FamilyClient() {
     fetchFamilies();
   };
 
+  useEffect(() => {
+    fetchFamilies();
+  }, []);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600" />
       </div>
     );
   }
@@ -93,41 +105,74 @@ export default function FamilyClient() {
           Famílias
         </h1>
         <button
-          onClick={() => setShowForm(!showForm)}
-          className="p-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700"
+          onClick={() => {
+            setShowForm(!showForm);
+            setName("");
+            setDescription("");
+          }}
+          className={cn(
+            "p-2.5 rounded-xl transition-all active:scale-90",
+            "bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20"
+          )}
+          aria-label="Nova família"
         >
           <Plus className="w-5 h-5" />
         </button>
       </div>
 
+      {/* Create form */}
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white dark:bg-gray-800 rounded-2xl p-4 space-y-3">
+        <form
+          onSubmit={handleCreate}
+          className={cn(
+            "rounded-2xl border p-5 space-y-3 animate-fade-in",
+            "bg-white border-gray-200",
+            "dark:bg-gray-800 dark:border-gray-700"
+          )}
+        >
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+            Nova Família
+          </h3>
           <input
             type="text"
             placeholder="Nome da família"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+            className={cn(
+              "w-full px-4 py-2.5 rounded-xl border text-sm",
+              "border-gray-300 bg-white text-gray-900",
+              "dark:border-gray-600 dark:bg-gray-700 dark:text-white",
+              "focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition-all"
+            )}
             required
           />
           <textarea
             placeholder="Descrição (opcional)"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+            className={cn(
+              "w-full px-4 py-2.5 rounded-xl border text-sm resize-none",
+              "border-gray-300 bg-white text-gray-900",
+              "dark:border-gray-600 dark:bg-gray-700 dark:text-white",
+              "focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition-all"
+            )}
             rows={2}
           />
-          <div className="flex gap-2">
+          <div className="flex gap-2 pt-0.5">
             <button
               type="submit"
-              className="flex-1 bg-blue-600 text-white py-2 rounded-xl hover:bg-blue-700"
+              className="flex-1 bg-blue-600 text-white py-2.5 rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all font-medium text-sm"
             >
               Criar Família
             </button>
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="px-4 py-2 border border-gray-300 rounded-xl hover:bg-gray-50"
+              className={cn(
+                "px-5 py-2.5 rounded-xl text-sm font-medium transition-colors",
+                "border border-gray-300 text-gray-700 hover:bg-gray-50",
+                "dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+              )}
             >
               Cancelar
             </button>
@@ -135,96 +180,161 @@ export default function FamilyClient() {
         </form>
       )}
 
+      {/* Family list */}
       {families.length === 0 ? (
-        <div className="bg-white dark:bg-gray-800 rounded-2xl p-8 text-center">
-          <Users className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-          <p className="text-gray-600 dark:text-gray-400">
+        <div
+          className={cn(
+            "rounded-2xl p-8 text-center border",
+            "bg-white border-gray-200",
+            "dark:bg-gray-800 dark:border-gray-700"
+          )}
+        >
+          <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-xl flex items-center justify-center mx-auto mb-3">
+            <Users className="w-6 h-6 text-gray-400 dark:text-gray-500" />
+          </div>
+          <p className="text-gray-600 dark:text-gray-400 font-medium">
             Nenhuma família cadastrada
+          </p>
+          <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">
+            Crie uma família para começar
           </p>
         </div>
       ) : (
-        families.map((family) => (
-          <div
-            key={family.id}
-            className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-6"
-          >
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
-                  {family.name}
-                </h3>
-                {family.description && (
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                    {family.description}
-                  </p>
-                )}
-              </div>
-              <button
-                onClick={() => handleDelete(family.id)}
-                className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg"
-              >
-                <Trash2 className="w-4 h-4 text-red-600" />
-              </button>
-            </div>
-
-            <div className="mb-4">
-              <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                Membros ({family.members.length})
-              </h4>
-              <div className="space-y-2">
-                {family.members.map((member) => (
-                  <div
-                    key={member.id}
-                    className="flex items-center justify-between p-2 bg-gray-50 dark:bg-gray-700/50 rounded-lg"
-                  >
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center">
-                        <span className="text-sm font-medium text-blue-600">
-                          {member.user.name?.[0] || member.user.email[0].toUpperCase()}
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-gray-900 dark:text-white">
-                          {member.user.name || member.user.email}
-                        </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          {member.role === "ADMIN" ? "Administrador" : "Membro"}
-                        </p>
-                      </div>
-                    </div>
-                    {member.role !== "ADMIN" && (
-                      <button
-                        onClick={() => handleRemove(family.id, member.id)}
-                        className="p-1 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"
-                      >
-                        <Trash2 className="w-4 h-4 text-red-600" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <form onSubmit={handleInvite} className="space-y-2">
-              <div className="flex gap-2">
-                <input
-                  type="email"
-                  placeholder="Convidar por e-mail"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  className="flex-1 px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm"
-                />
+        <div className="space-y-3">
+          {families.map((family) => (
+            <div
+              key={family.id}
+              className={cn(
+                "rounded-2xl border p-5 transition-colors",
+                "bg-white border-gray-200",
+                "dark:bg-gray-800 dark:border-gray-700",
+                "hover:border-blue-200 dark:hover:border-blue-800"
+              )}
+            >
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-base font-semibold text-gray-900 dark:text-white truncate">
+                    {family.name}
+                  </h3>
+                  {family.description && (
+                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">
+                      {family.description}
+                    </p>
+                  )}
+                </div>
                 <button
-                  type="submit"
-                  className="px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 text-sm"
+                  onClick={() => handleDelete(family.id)}
+                  className={cn(
+                    "p-2 rounded-lg transition-colors shrink-0 ml-2",
+                    "text-gray-400 hover:text-red-600 hover:bg-red-50",
+                    "dark:hover:text-red-400 dark:hover:bg-red-900/25"
+                  )}
+                  aria-label="Excluir família"
                 >
-                  Convidar
+                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
-            </form>
-          </div>
-        ))
+
+              {/* Members */}
+              <div className="mb-4">
+                <div className="flex items-center gap-1.5 mb-2.5">
+                  <Users className="w-3.5 h-3.5 text-gray-400" />
+                  <h4 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                    Membros ({family.members.length})
+                  </h4>
+                </div>
+                <div className="space-y-1.5">
+                  {family.members.map((member) => (
+                    <div
+                      key={member.id}
+                      className={cn(
+                        "flex items-center justify-between rounded-xl px-3 py-2",
+                        "bg-gray-50 dark:bg-gray-700/40"
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={cn(
+                            "w-8 h-8 rounded-full flex items-center justify-center shrink-0",
+                            "bg-blue-100 dark:bg-blue-900/30"
+                          )}
+                        >
+                          <span className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+                            {member.user.name?.[0] || member.user.email[0].toUpperCase()}
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                            {member.user.name || member.user.email}
+                          </p>
+                          <div className="flex items-center gap-1">
+                            {member.role === "ADMIN" && (
+                              <Crown className="w-3 h-3 text-amber-500 shrink-0" />
+                            )}
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {member.role === "ADMIN" ? "Administrador" : "Membro"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                      {member.role !== "ADMIN" && (
+                        <button
+                          onClick={() =>
+                            handleRemove(family.id, member.id)
+                          }
+                          className={cn(
+                            "p-1.5 rounded-lg transition-colors shrink-0 ml-2",
+                            "text-gray-400 hover:text-red-600 hover:bg-red-50",
+                            "dark:hover:text-red-400 dark:hover:bg-red-900/25"
+                          )}
+                          aria-label="Remover membro"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Invite form */}
+              <form onSubmit={handleInvite} className="space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    placeholder="Convidar por e-mail"
+                    value={selectedFamily === family.id ? inviteEmail : ""}
+                    onChange={(e) => {
+                      setSelectedFamily(family.id);
+                      setInviteEmail(e.target.value);
+                    }}
+                    className={cn(
+                      "flex-1 px-4 py-2.5 rounded-xl border text-sm",
+                      "border-gray-300 bg-white text-gray-900",
+                      "dark:border-gray-600 dark:bg-gray-700 dark:text-white",
+                      "focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition-all"
+                    )}
+                  />
+                  <button
+                    type="submit"
+                    className={cn(
+                      "px-4 py-2.5 rounded-xl text-sm font-medium transition-all active:scale-95",
+                      "bg-blue-600 text-white hover:bg-blue-700",
+                      "shadow-sm shadow-blue-600/20"
+                    )}
+                  >
+                    Convidar
+                  </button>
+                </div>
+              </form>
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
+}
+
+function cn(...classes: (string | undefined | false)[]) {
+  return classes.filter(Boolean).join(" ");
 }

@@ -8,16 +8,6 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
 
-  // ─── Turbopack (Next.js 16 default) ────────────────────────────────────
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
-
   // ─── Images ─────────────────────────────────────────────────────────────
   images: {
     remotePatterns: [

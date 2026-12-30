@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Plus, Wallet, Trash2, Edit2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface Account {
   id: string;
@@ -11,12 +12,25 @@ interface Account {
   color: string;
 }
 
+const TYPE_LABELS: Record<string, string> = {
+  CHECKING: "Conta Corrente",
+  SAVINGS: "Poupança",
+  CREDIT_CARD: "Cartão",
+  CASH: "Dinheiro",
+  INVESTMENT: "Investimento",
+};
+
 export default function AccountsClient() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
-  const [formData, setFormData] = useState({ name: "", type: "CHECKING", balance: "", color: "#3B82F6" });
+  const [formData, setFormData] = useState({
+    name: "",
+    type: "CHECKING",
+    balance: "",
+    color: "#3B82F6",
+  });
 
   const fetchAccounts = async () => {
     setLoading(true);
@@ -58,46 +72,106 @@ export default function AccountsClient() {
           Contas
         </h1>
         <button
-          onClick={() => setShowForm(!showForm)}
-          className="p-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700"
+          onClick={() => {
+            setShowForm(!showForm);
+            setEditing(null);
+            setFormData({
+              name: "",
+              type: "CHECKING",
+              balance: "",
+              color: "#3B82F6",
+            });
+          }}
+          className={cn(
+            "p-2.5 rounded-xl transition-all active:scale-90",
+            "bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20"
+          )}
+          aria-label="Nova conta"
         >
           <Plus className="w-5 h-5" />
         </button>
       </div>
 
+      {/* Form */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-800 rounded-2xl p-4 space-y-3">
-          <input
-            type="text"
-            placeholder="Nome da conta"
-            value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-            className="w-full px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-            required
-          />
-          <select
-            value={formData.type}
-            onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-            className="w-full px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-          >
-            <option value="CHECKING">Conta Corrente</option>
-            <option value="SAVINGS">Poupança</option>
-            <option value="CREDIT_CARD">Cartão de Crédito</option>
-            <option value="CASH">Dinheiro</option>
-            <option value="INVESTMENT">Investimento</option>
-          </select>
-          <input
-            type="number"
-            placeholder="Saldo inicial"
-            value={formData.balance}
-            onChange={(e) => setFormData({ ...formData, balance: e.target.value })}
-            className="w-full px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-            step="0.01"
-          />
-          <div className="flex gap-2">
+        <form
+          onSubmit={handleSubmit}
+          className={cn(
+            "rounded-2xl border p-5 space-y-4 animate-fade-in",
+            "bg-white border-gray-200",
+            "dark:bg-gray-800 dark:border-gray-700"
+          )}
+        >
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+            {editing ? "Editar Conta" : "Nova Conta"}
+          </h3>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              Nome da conta
+            </label>
+            <input
+              type="text"
+              placeholder="Ex: Conta Corrente"
+              value={formData.name}
+              onChange={(e) =>
+                setFormData({ ...formData, name: e.target.value })
+              }
+              className={cn(
+                "w-full px-4 py-2.5 rounded-xl border text-sm",
+                "border-gray-300 bg-white text-gray-900",
+                "dark:border-gray-600 dark:bg-gray-700 dark:text-white",
+                "focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition-all"
+              )}
+              required
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              Tipo
+            </label>
+            <select
+              value={formData.type}
+              onChange={(e) =>
+                setFormData({ ...formData, type: e.target.value })
+              }
+              className={cn(
+                "w-full px-4 py-2.5 rounded-xl border text-sm",
+                "border-gray-300 bg-white text-gray-900",
+                "dark:border-gray-600 dark:bg-gray-700 dark:text-white",
+                "focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition-all"
+              )}
+            >
+              {Object.entries(TYPE_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+              Saldo inicial
+            </label>
+            <input
+              type="number"
+              placeholder="0,00"
+              value={formData.balance}
+              onChange={(e) =>
+                setFormData({ ...formData, balance: e.target.value })
+              }
+              className={cn(
+                "w-full px-4 py-2.5 rounded-xl border text-sm",
+                "border-gray-300 bg-white text-gray-900",
+                "dark:border-gray-600 dark:bg-gray-700 dark:text-white",
+                "focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition-all"
+              )}
+              step="0.01"
+            />
+          </div>
+          <div className="flex gap-2 pt-1">
             <button
               type="submit"
-              className="flex-1 bg-blue-600 text-white py-2 rounded-xl hover:bg-blue-700"
+              className="flex-1 bg-blue-600 text-white py-2.5 rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all font-medium text-sm"
             >
               {editing ? "Atualizar" : "Criar"}
             </button>
@@ -107,7 +181,11 @@ export default function AccountsClient() {
                 setShowForm(false);
                 setEditing(null);
               }}
-              className="px-4 py-2 border border-gray-300 rounded-xl hover:bg-gray-50"
+              className={cn(
+                "px-5 py-2.5 rounded-xl text-sm font-medium transition-colors",
+                "border border-gray-300 text-gray-700 hover:bg-gray-50",
+                "dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+              )}
             >
               Cancelar
             </button>
@@ -115,66 +193,101 @@ export default function AccountsClient() {
         </form>
       )}
 
+      {/* Loading */}
       {loading ? (
         <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600" />
         </div>
       ) : accounts.length === 0 ? (
-        <div className="bg-white dark:bg-gray-800 rounded-2xl p-8 text-center">
-          <Wallet className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-          <p className="text-gray-600 dark:text-gray-400">
+        <div
+          className={cn(
+            "rounded-2xl p-8 text-center border",
+            "bg-white border-gray-200",
+            "dark:bg-gray-800 dark:border-gray-700"
+          )}
+        >
+          <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-xl flex items-center justify-center mx-auto mb-3">
+            <Wallet className="w-6 h-6 text-gray-400 dark:text-gray-500" />
+          </div>
+          <p className="text-gray-600 dark:text-gray-400 font-medium">
             Nenhuma conta cadastrada
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {accounts.map((account) => (
             <div
               key={account.id}
-              className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4"
+              className={cn(
+                "rounded-2xl border p-4 transition-colors",
+                "bg-white border-gray-200",
+                "dark:bg-gray-800 dark:border-gray-700",
+                "hover:border-blue-200 dark:hover:border-blue-800"
+              )}
             >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div
-                    className="w-12 h-12 rounded-xl flex items-center justify-center"
-                    style={{ backgroundColor: `${account.color}20` }}
-                  >
-                    <Wallet className="w-6 h-6" style={{ color: account.color }} />
-                  </div>
-                  <div>
-                    <h3 className="font-medium text-gray-900 dark:text-white">
-                      {account.name}
-                    </h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                      {account.type === "CHECKING" ? "Conta Corrente" : account.type === "SAVINGS" ? "Poupança" : account.type === "CREDIT_CARD" ? "Cartão" : account.type === "CASH" ? "Dinheiro" : "Investimento"}
-                    </p>
-                  </div>
+              <div className="flex items-center gap-3">
+                {/* Color dot + wallet icon */}
+                <div
+                  className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: `${account.color}18` }}
+                >
+                  <Wallet
+                    className="w-5 h-5"
+                    style={{ color: account.color }}
+                  />
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-gray-900 dark:text-white">
-                    R$ {Number(account.balance).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                  </span>
-                  <button
-                    onClick={() => {
-                      setEditing(account);
-                      setFormData({
-                        name: account.name,
-                        type: account.type,
-                        balance: account.balance,
-                        color: account.color,
-                      });
-                      setShowForm(true);
-                    }}
-                    className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
-                  >
-                    <Edit2 className="w-4 h-4 text-gray-600" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(account.id)}
-                    className="p-2 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg"
-                  >
-                    <Trash2 className="w-4 h-4 text-red-600" />
-                  </button>
+
+                {/* Info */}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                    {account.name}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    {TYPE_LABELS[account.type] || account.type}
+                  </p>
+                </div>
+
+                {/* Balance + actions */}
+                <div className="text-right shrink-0">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                    R${" "}
+                    {Number(account.balance).toLocaleString("pt-BR", {
+                      minimumFractionDigits: 2,
+                    })}
+                  </p>
+                  <div className="flex items-center gap-0.5 mt-1 justify-end">
+                    <button
+                      onClick={() => {
+                        setEditing(account);
+                        setFormData({
+                          name: account.name,
+                          type: account.type,
+                          balance: account.balance,
+                          color: account.color,
+                        });
+                        setShowForm(true);
+                      }}
+                      className={cn(
+                        "p-1.5 rounded-lg transition-colors",
+                        "text-gray-400 hover:text-blue-600 hover:bg-blue-50",
+                        "dark:hover:text-blue-400 dark:hover:bg-blue-900/25"
+                      )}
+                      aria-label="Editar"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(account.id)}
+                      className={cn(
+                        "p-1.5 rounded-lg transition-colors",
+                        "text-gray-400 hover:text-red-600 hover:bg-red-50",
+                        "dark:hover:text-red-400 dark:hover:bg-red-900/25"
+                      )}
+                      aria-label="Excluir"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -183,4 +296,8 @@ export default function AccountsClient() {
       )}
     </div>
   );
+}
+
+function cn(...classes: (string | undefined | false)[]) {
+  return classes.filter(Boolean).join(" ");
 }

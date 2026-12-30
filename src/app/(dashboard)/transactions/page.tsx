@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, ArrowUpCircle, ArrowDownCircle, Calendar, Filter } from "lucide-react";
+import {
+  Plus,
+  ArrowUpCircle,
+  ArrowDownCircle,
+  Calendar,
+  Filter,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface Transaction {
   id: string;
@@ -17,10 +24,17 @@ interface Transaction {
   category: { name: string } | null;
 }
 
+const FILTERS = [
+  { key: "ALL", label: "Todas" },
+  { key: "PENDING", label: "Pendentes" },
+  { key: "PAID", label: "Pagas" },
+  { key: "CANCELLED", label: "Canceladas" },
+] as const;
+
 export default function TransactionsClient() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState("ALL");
+  const [filter, setFilter] = useState<string>("ALL");
   const router = useRouter();
 
   const fetchTransactions = async () => {
@@ -31,6 +45,11 @@ export default function TransactionsClient() {
     setLoading(false);
   };
 
+  useEffect(() => {
+    fetchTransactions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter]);
+
   return (
     <div className="px-4 space-y-4">
       <div className="flex items-center justify-between">
@@ -39,95 +58,118 @@ export default function TransactionsClient() {
         </h1>
         <button
           onClick={() => router.push("/transactions/new")}
-          className="p-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700"
+          className={cn(
+            "p-2.5 rounded-xl transition-all active:scale-90",
+            "bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20"
+          )}
+          aria-label="Nova transação"
         >
           <Plus className="w-5 h-5" />
         </button>
       </div>
 
-      <div className="flex gap-2">
-        {["ALL", "PENDING", "PAID", "CANCELLED"].map((status) => (
+      {/* Scrollable filter pills */}
+      <div className="filter-scroll -mx-4 px-4">
+        {FILTERS.map((f) => (
           <button
-            key={status}
-            onClick={() => setFilter(status)}
-            className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
-              filter === status
-                ? "bg-blue-600 text-white"
-                : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700"
-            }`}
+            key={f.key}
+            onClick={() => setFilter(f.key)}
+            className={cn(
+              "px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0",
+              filter === f.key
+                ? "bg-blue-600 text-white shadow-sm shadow-blue-600/20"
+                : cn(
+                    "bg-white border text-gray-600 hover:bg-gray-50",
+                    "dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-700"
+                  )
+            )}
           >
-            {status === "ALL" ? "Todas" : status === "PENDING" ? "Pendentes" : status === "PAID" ? "Pagas" : "Canceladas"}
+            {f.label}
           </button>
         ))}
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600" />
         </div>
       ) : transactions.length === 0 ? (
-        <div className="bg-white dark:bg-gray-800 rounded-2xl p-8 text-center">
-          <Calendar className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-          <p className="text-gray-600 dark:text-gray-400">
+        <div
+          className={cn(
+            "rounded-2xl p-8 text-center border",
+            "bg-white border-gray-200",
+            "dark:bg-gray-800 dark:border-gray-700"
+          )}
+        >
+          <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-xl flex items-center justify-center mx-auto mb-3">
+            <Calendar className="w-6 h-6 text-gray-400 dark:text-gray-500" />
+          </div>
+          <p className="text-gray-600 dark:text-gray-400 font-medium">
             Nenhuma transação encontrada
+          </p>
+          <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">
+            {filter !== "ALL"
+              ? "Tente mudar o filtro ou adicione uma nova transação"
+              : "Adicione sua primeira transação para começar"}
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {transactions.map((transaction) => (
             <div
               key={transaction.id}
-              className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 p-4"
+              className={cn(
+                "rounded-2xl border p-4 transition-colors",
+                "bg-white border-gray-200",
+                "dark:bg-gray-800 dark:border-gray-700",
+                "hover:border-blue-200 dark:hover:border-blue-800"
+              )}
             >
-              <div className="flex items-start justify-between">
-                <div className="flex items-start gap-3 flex-1">
-                  <div
-                    className={`p-2 rounded-xl ${
-                      transaction.type === "INCOME"
-                        ? "bg-green-100 dark:bg-green-900/30"
-                        : "bg-red-100 dark:bg-red-900/30"
-                    }`}
-                  >
-                    {transaction.type === "INCOME" ? (
-                      <ArrowDownCircle className="w-5 h-5 text-green-600" />
-                    ) : (
-                      <ArrowUpCircle className="w-5 h-5 text-red-600" />
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-medium text-gray-900 dark:text-white">
-                      {transaction.description}
-                    </h3>
-                    <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                      {transaction.category?.name || "Sem categoria"} • {transaction.account.name}
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-                      Vencimento: {new Date(transaction.dueDate).toLocaleDateString("pt-BR")}
-                    </p>
-                  </div>
+              <div className="flex items-center gap-3">
+                {/* Icon */}
+                <div
+                  className={cn(
+                    "w-10 h-10 rounded-xl flex items-center justify-center shrink-0",
+                    transaction.type === "INCOME"
+                      ? "bg-green-50 dark:bg-green-900/25"
+                      : "bg-red-50 dark:bg-red-900/25"
+                  )}
+                >
+                  {transaction.type === "INCOME" ? (
+                    <ArrowDownCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
+                  ) : (
+                    <ArrowUpCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
+                  )}
                 </div>
-                <div className="text-right">
+
+                {/* Info */}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                    {transaction.description}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate">
+                    {transaction.category?.name || "Sem categoria"}
+                    {" • "}
+                    {transaction.account.name}
+                  </p>
+                </div>
+
+                {/* Amount + Status */}
+                <div className="text-right shrink-0 ml-2">
                   <p
-                    className={`font-semibold ${
+                    className={cn(
+                      "text-sm font-semibold",
                       transaction.type === "INCOME"
-                        ? "text-green-600"
-                        : "text-red-600"
-                    }`}
+                        ? "text-green-600 dark:text-green-400"
+                        : "text-red-600 dark:text-red-400"
+                    )}
                   >
                     {transaction.type === "INCOME" ? "+" : "-"} R${" "}
-                    {Number(transaction.amount).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                    {Number(transaction.amount).toLocaleString("pt-BR", {
+                      minimumFractionDigits: 2,
+                    })}
                   </p>
-                  <span
-                    className={`text-xs px-2 py-1 rounded-full ${
-                      transaction.status === "PAID"
-                        ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
-                        : transaction.status === "PENDING"
-                        ? "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400"
-                        : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-400"
-                    }`}
-                  >
-                    {transaction.status === "PAID" ? "Paga" : transaction.status === "PENDING" ? "Pendente" : "Cancelada"}
-                  </span>
+                  <StatusBadge status={transaction.status} />
                 </div>
               </div>
             </div>
@@ -136,4 +178,34 @@ export default function TransactionsClient() {
       )}
     </div>
   );
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const styles: Record<string, string> = {
+    PAID: "bg-green-50 text-green-700 dark:bg-green-900/25 dark:text-green-400",
+    PENDING:
+      "bg-yellow-50 text-yellow-700 dark:bg-yellow-900/25 dark:text-yellow-400",
+    CANCELLED:
+      "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400",
+  };
+  const labels: Record<string, string> = {
+    PAID: "Paga",
+    PENDING: "Pendente",
+    CANCELLED: "Cancelada",
+  };
+
+  return (
+    <span
+      className={cn(
+        "text-[10px] font-medium px-2 py-0.5 rounded-full inline-block mt-1",
+        styles[status] || styles.CANCELLED
+      )}
+    >
+      {labels[status] || status}
+    </span>
+  );
+}
+
+function cn(...classes: (string | undefined | false)[]) {
+  return classes.filter(Boolean).join(" ");
 }

@@ -18,30 +18,17 @@ export default function LoginForm() {
     setError("");
 
     try {
-      const result = await signIn("credentials", {
+      await signIn("credentials", {
         email,
         password,
-        redirect: false,
+        redirect: true,
+        callbackUrl: "/dashboard",
       });
-
-      if (result?.error) {
-        setError("E-mail ou senha inválidos");
-      } else {
-        router.push("/dashboard");
-      }
-    } catch {
+    } catch (err) {
       setError("Erro ao fazer login");
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleGoogle = () => {
-    signIn("google", { callbackUrl: "/dashboard" });
-  };
-
-  const handleGitHub = () => {
-    signIn("github", { callbackUrl: "/dashboard" });
   };
 
   return (
@@ -104,7 +91,8 @@ export default function LoginForm() {
 
         <div className="mt-4 grid grid-cols-2 gap-3">
           <button
-            onClick={handleGoogle}
+            type="button"
+            onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
             className="flex items-center justify-center gap-2 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24">
@@ -116,7 +104,8 @@ export default function LoginForm() {
             Google
           </button>
           <button
-            onClick={handleGitHub}
+            type="button"
+            onClick={() => signIn("github", { callbackUrl: "/dashboard" })}
             className="flex items-center justify-center gap-2 px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
           >
             <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
