@@ -34,25 +34,31 @@ export default function AccountsClient() {
     color: "#3B82F6",
   });
 
-  const fetchAccounts = useCallback(async (fid: string) => {
+  const fetchAccounts = useCallback(async (fid: string, showSpinner = true) => {
     if (!fid) {
       setAccounts([]);
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (showSpinner) {
+      setLoading(true);
+    }
     try {
       const res = await fetch(`/api/accounts?familyId=${encodeURIComponent(fid)}`);
       if (res.ok) {
         const data = await res.json();
         setAccounts(Array.isArray(data) ? data : []);
-      } else {
+      } else if (showSpinner) {
         setAccounts([]);
       }
     } catch {
-      setAccounts([]);
+      if (showSpinner) {
+        setAccounts([]);
+      }
     } finally {
-      setLoading(false);
+      if (showSpinner) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -135,10 +141,18 @@ export default function AccountsClient() {
     });
 
     if (res.ok) {
+      const saved = await res.json().catch(() => null);
+      if (saved && saved.id) {
+        setAccounts((prev) =>
+          editing
+            ? [saved, ...prev.filter((a) => a.id !== saved.id)]
+            : [saved, ...prev]
+        );
+      }
       setShowForm(false);
       setEditing(null);
       setFormData({ name: "", type: "CHECKING", balance: "", color: "#3B82F6" });
-      await fetchAccounts(familyId);
+      void fetchAccounts(familyId, false);
     }
   };
 
@@ -146,7 +160,8 @@ export default function AccountsClient() {
     if (!confirm("Tem certeza que deseja excluir esta conta?")) return;
     const res = await fetch(`/api/accounts/${id}`, { method: "DELETE" });
     if (res.ok) {
-      await fetchAccounts(familyId);
+      setAccounts((prev) => prev.filter((a) => a.id !== id));
+      void fetchAccounts(familyId, false);
     }
   };
 
