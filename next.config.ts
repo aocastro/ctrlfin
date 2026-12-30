@@ -5,7 +5,7 @@ const isDev = process.env.NODE_ENV !== "production";
 const nextConfig: NextConfig = {
   // ─── Core ───────────────────────────────────────────────────────────────
   reactStrictMode: true,
-  cacheComponents: true,
+  // cacheComponents: true, // temporarily disabled to debug session issue
   partialPrefetching: true,
 
   // ─── Images ─────────────────────────────────────────────────────────────
