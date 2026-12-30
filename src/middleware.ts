@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { auth } from "@/lib/auth";
+
+export const runtime = "nodejs";
 
 export async function middleware(request: NextRequest) {
-  const token = await getToken({
-    req: request,
-    secret: process.env.AUTH_SECRET,
-  });
+  const session = await auth();
+  const token = session?.user
+    ? {
+        ...session.user,
+        role: (session.user as any).role,
+      }
+    : null;
 
   const isAuth = !!token;
   const pathname = request.nextUrl.pathname;
@@ -46,13 +51,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
-  // For authenticated API routes, add family access verification headers
+  // For authenticated API routes, add user context headers
   if (isAuth && pathname.startsWith("/api/")) {
-    // The individual API routes handle their own family access checks
-    // This middleware provides the user context
     const response = NextResponse.next();
-    response.headers.set("x-user-id", token.sub as string);
-    response.headers.set("x-user-role", (token.role as string) || "USER");
+    response.headers.set("x-user-id", (session as any).user.id);
+    response.headers.set("x-user-role", token.role || "USER");
     return response;
   }
 
