@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { accountSchema, updateAccountSchema } from "@/lib/validations";
+import { accountSchema } from "@/lib/validations";
 
-// GET /api/accounts - List accounts for user's families
+// GET /api/accounts - List accounts for user's family (or across user's families if familyId omitted)
 export async function GET(request: Request) {
   try {
     const session = await auth();
@@ -14,36 +14,48 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const familyId = searchParams.get("familyId");
 
-    if (!familyId) {
-      return NextResponse.json(
-        { error: "familyId é obrigatório" },
-        { status: 400 }
-      );
+    if (familyId) {
+      const membership = await prisma.familyMember.findFirst({
+        where: {
+          familyId,
+          userId: session.user.id,
+        },
+      });
+
+      if (!membership) {
+        return NextResponse.json(
+          { error: "Sem acesso a esta família" },
+          { status: 403 }
+        );
+      }
+
+      const accounts = await prisma.financialAccount.findMany({
+        where: { familyId },
+        include: {
+          _count: {
+            select: { transactions: true },
+          },
+        },
+        orderBy: { updatedAt: "desc" },
+      });
+
+      return NextResponse.json(accounts);
     }
 
-    // Verify user has access to this family
-    const membership = await prisma.familyMember.findFirst({
-      where: {
-        familyId,
-        userId: session.user.id,
-      },
+    const memberships = await prisma.familyMember.findMany({
+      where: { userId: session.user.id },
+      select: { familyId: true },
     });
-
-    if (!membership) {
-      return NextResponse.json(
-        { error: "Sem acesso a esta família" },
-        { status: 403 }
-      );
-    }
+    const familyIds = memberships.map((m) => m.familyId);
 
     const accounts = await prisma.financialAccount.findMany({
-      where: { familyId },
+      where: { familyId: { in: familyIds } },
       include: {
         _count: {
           select: { transactions: true },
         },
       },
-      orderBy: { name: "asc" },
+      orderBy: { updatedAt: "desc" },
     });
 
     return NextResponse.json(accounts);
@@ -65,7 +77,14 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const validated = accountSchema.parse(body);
+    const normalizedBody = {
+      ...body,
+      balance:
+        body?.balance !== undefined && body?.balance !== null && body?.balance !== ""
+          ? String(body.balance)
+          : "0",
+    };
+    const validated = accountSchema.parse(normalizedBody);
 
     // Verify user has access to this family
     const membership = await prisma.familyMember.findFirst({
@@ -75,7 +94,7 @@ export async function POST(request: Request) {
       },
     });
 
-    if (!membership) {
+    if (!membership || membership.role === "VIEWER") {
       return NextResponse.json(
         { error: "Sem acesso a esta família" },
         { status: 403 }
@@ -87,7 +106,7 @@ export async function POST(request: Request) {
         familyId: validated.familyId,
         name: validated.name,
         type: validated.type,
-        balance: validated.balance,
+        balance: validated.balance ?? "0",
         color: validated.color,
       },
     });

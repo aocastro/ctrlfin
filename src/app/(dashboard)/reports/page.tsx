@@ -1,75 +1,214 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   BarChart3,
   Download,
   TrendingUp,
   TrendingDown,
-  Calendar,
   ArrowLeft,
   Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+interface CategoryBreakdownItem {
+  name: string;
+  amount: number;
+  count: number;
+}
+
+interface ReportTransaction {
+  id: string;
+  description: string;
+  type: string;
+  amount: string | number;
+  status: string;
+  dueDate: string;
+  category?: { name?: string | null } | null;
+  account?: { name?: string | null } | null;
+}
+
 interface ReportData {
   totalIncome: number;
   totalExpense: number;
-  byCategory: Record<string, number>;
-  transactions: any[];
+  pendingExpense?: number;
+  balance?: number;
+  byCategory: Record<string, CategoryBreakdownItem | number>;
+  transactions: ReportTransaction[];
+}
+
+const PT_MONTHS = [
+  "janeiro",
+  "fevereiro",
+  "março",
+  "abril",
+  "maio",
+  "junho",
+  "julho",
+  "agosto",
+  "setembro",
+  "outubro",
+  "novembro",
+  "dezembro",
+] as const;
+
+function formatMonthLabel(ym: string): string {
+  if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return "";
+  const [year, m] = ym.split("-").map(Number);
+  const monthName = PT_MONTHS[m - 1];
+  if (!monthName || !year) return ym;
+  return `${monthName} de ${year}`;
+}
+
+function getCurrentYearMonth(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  return `${y}-${m}`;
 }
 
 export default function ReportsClient() {
   const [report, setReport] = useState<ReportData | null>(null);
+  const [familyId, setFamilyId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
-  const [month, setMonth] = useState(
-    new Date().toISOString().slice(0, 7)
-  );
+  const [month, setMonth] = useState<string>("");
 
-  useEffect(() => {
-    generateReport();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const generateReport = async () => {
+  const fetchReport = useCallback(async (targetMonth: string, fid: string) => {
+    if (!targetMonth) return;
     setGenerating(true);
     try {
-      const res = await fetch(`/api/reports/monthly?month=${month}`);
-      const data = await res.json();
-      setReport(data);
+      const params = new URLSearchParams({ month: targetMonth });
+      if (fid) params.set("familyId", fid);
+      const res = await fetch(`/api/reports/monthly?${params.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        setReport(data);
+      } else {
+        setReport(null);
+      }
+    } catch {
+      setReport(null);
     } finally {
       setLoading(false);
       setGenerating(false);
     }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const initialMonth = getCurrentYearMonth();
+    setMonth(initialMonth);
+
+    const init = async () => {
+      setLoading(true);
+      let activeFid = "";
+      try {
+        const famRes = await fetch("/api/families");
+        if (famRes.ok) {
+          const famData = await famRes.json();
+          if (Array.isArray(famData) && famData[0]?.id) {
+            activeFid = famData[0].id as string;
+          }
+        }
+      } catch {
+        // Proceed with empty familyId; API resolves first membership or empty report
+      }
+
+      if (cancelled) return;
+      setFamilyId(activeFid);
+      await fetchReport(initialMonth, activeFid);
+    };
+
+    init();
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchReport]);
+
+  const generateReport = async () => {
+    const targetMonth = month || getCurrentYearMonth();
+    if (!month) setMonth(targetMonth);
+    await fetchReport(targetMonth, familyId);
   };
 
+  const hasTransactions = Boolean(
+    report?.transactions && report.transactions.length > 0
+  );
+
   const exportCSV = () => {
-    if (!report?.transactions) return;
-    const headers = ["Descrição", "Tipo", "Valor", "Status", "Data", "Categoria", "Conta"];
-    const rows = report.transactions.map((t: any) => [
-      t.description,
-      t.type,
-      t.amount,
-      t.status,
-      new Date(t.dueDate).toLocaleDateString("pt-BR"),
-      t.category?.name || "",
-      t.account?.name || "",
+    if (!report?.transactions || report.transactions.length === 0) return;
+    const headers = [
+      "Descrição",
+      "Tipo",
+      "Valor",
+      "Status",
+      "Data",
+      "Categoria",
+      "Conta",
+    ];
+    const escapeCsv = (val: unknown) => {
+      const str = String(val ?? "");
+      return str.includes(",") || str.includes('"') || str.includes("\n")
+        ? `"${str.replace(/"/g, '""')}"`
+        : str;
+    };
+    const formatDatePtBr = (iso: string) => {
+      if (!iso) return "";
+      const datePart = String(iso).slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) {
+        const [y, m, d] = datePart.split("-");
+        return `${d}/${m}/${y}`;
+      }
+      return datePart;
+    };
+
+    const rows = report.transactions.map((t) => [
+      escapeCsv(t.description),
+      escapeCsv(t.type),
+      escapeCsv(t.amount),
+      escapeCsv(t.status),
+      escapeCsv(formatDatePtBr(t.dueDate)),
+      escapeCsv(t.category?.name || ""),
+      escapeCsv(t.account?.name || ""),
     ]);
-    const csv = [headers, ...rows].map((r) => r.join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
+
+    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `relatorio-${month}.csv`;
+    a.download = `relatorio-${month || "mensal"}.csv`;
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const monthLabel = new Date(`${month}-01`).toLocaleDateString("pt-BR", {
-    month: "long",
-    year: "numeric",
-  });
+  const monthLabel = formatMonthLabel(month);
+
+  const categoryEntries = report?.byCategory
+    ? Object.entries(report.byCategory).map(([key, entry]) => {
+        if (typeof entry === "object" && entry !== null) {
+          return {
+            key,
+            name: entry.name || key,
+            amount: Number(entry.amount) || 0,
+            count: Number(entry.count) || 0,
+          };
+        }
+        return {
+          key,
+          name: key,
+          amount: Number(entry) || 0,
+          count: 0,
+        };
+      })
+    : [];
+
+  const totalCategoryAmount =
+    categoryEntries.reduce((sum, item) => sum + item.amount, 0) || 1;
 
   return (
     <div className="px-4 space-y-4">
@@ -90,13 +229,14 @@ export default function ReportsClient() {
           <h1 className="text-xl font-bold text-gray-900 dark:text-white truncate">
             Relatórios
           </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 capitalize">
+          <p className="text-xs text-gray-500 dark:text-gray-400 min-h-[1rem]">
             {monthLabel}
           </p>
         </div>
         <button
+          type="button"
           onClick={exportCSV}
-          disabled={!report}
+          disabled={!hasTransactions}
           className={cn(
             "p-2.5 rounded-xl transition-all active:scale-90 ml-auto shrink-0",
             "bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20",
@@ -122,10 +262,7 @@ export default function ReportsClient() {
         <input
           type="month"
           value={month}
-          onChange={(e) => {
-            setMonth(e.target.value);
-            setLoading(true);
-          }}
+          onChange={(e) => setMonth(e.target.value)}
           className={cn(
             "w-full px-4 py-2.5 rounded-xl border text-sm mb-3",
             "border-gray-300 bg-white text-gray-900",
@@ -134,8 +271,9 @@ export default function ReportsClient() {
           )}
         />
         <button
+          type="button"
           onClick={generateReport}
-          disabled={generating}
+          disabled={generating || !month}
           className={cn(
             "w-full py-2.5 rounded-xl text-sm font-medium transition-all flex items-center justify-center gap-2",
             "bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.98]",
@@ -208,9 +346,10 @@ export default function ReportsClient() {
               </div>
               <p className="text-xl font-bold text-green-900 dark:text-green-300">
                 R${" "}
-                {report.totalIncome?.toLocaleString("pt-BR", {
+                {(Number(report.totalIncome) || 0).toLocaleString("pt-BR", {
                   minimumFractionDigits: 2,
-                }) || "0,00"}
+                  maximumFractionDigits: 2,
+                })}
               </p>
             </div>
             <div
@@ -230,9 +369,10 @@ export default function ReportsClient() {
               </div>
               <p className="text-xl font-bold text-red-900 dark:text-red-300">
                 R${" "}
-                {report.totalExpense?.toLocaleString("pt-BR", {
+                {(Number(report.totalExpense) || 0).toLocaleString("pt-BR", {
                   minimumFractionDigits: 2,
-                }) || "0,00"}
+                  maximumFractionDigits: 2,
+                })}
               </p>
             </div>
           </div>
@@ -248,31 +388,37 @@ export default function ReportsClient() {
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">
               Despesas por Categoria
             </h3>
-            {report.byCategory && Object.keys(report.byCategory).length > 0 ? (
+            {categoryEntries.length > 0 ? (
               <div className="space-y-3">
-                {Object.entries(report.byCategory).map(([category, amount]) => (
-                  <div key={category} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-700 dark:text-gray-300">
-                        {category}
-                      </span>
-                      <span className="font-medium text-gray-900 dark:text-white">
-                        R${" "}
-                        {(amount as number).toLocaleString("pt-BR", {
-                          minimumFractionDigits: 2,
-                        })}
-                      </span>
+                {categoryEntries.map((item) => {
+                  const pct = Math.min(
+                    100,
+                    Math.max(0, (item.amount / totalCategoryAmount) * 100)
+                  );
+                  return (
+                    <div key={item.key} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-sm gap-2">
+                        <span className="text-gray-700 dark:text-gray-300 truncate">
+                          {item.name}
+                          {item.count > 0 ? ` (${item.count})` : ""}
+                        </span>
+                        <span className="font-medium text-gray-900 dark:text-white shrink-0">
+                          R${" "}
+                          {item.amount.toLocaleString("pt-BR", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </span>
+                      </div>
+                      <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
+                        <div
+                          className="bg-blue-600 dark:bg-blue-500 h-2 rounded-full transition-all duration-500"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
-                      <div
-                        className="bg-blue-600 dark:bg-blue-500 h-2 rounded-full transition-all duration-500"
-                        style={{
-                          width: `${((amount as number) / (report.totalExpense || 1)) * 100}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="text-center py-6">
@@ -299,8 +445,4 @@ export default function ReportsClient() {
       )}
     </div>
   );
-}
-
-function cn(...classes: (string | undefined | false)[]) {
-  return classes.filter(Boolean).join(" ");
 }

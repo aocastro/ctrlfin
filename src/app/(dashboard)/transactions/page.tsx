@@ -1,14 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Link from "next/link";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   Plus,
   ArrowUpCircle,
   ArrowDownCircle,
   Calendar,
-  Filter,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +18,7 @@ interface Transaction {
   status: string;
   dueDate: string;
   paidDate: string | null;
-  account: { name: string };
+  account: { name: string } | null;
   category: { name: string } | null;
 }
 
@@ -37,18 +35,28 @@ export default function TransactionsClient() {
   const [filter, setFilter] = useState<string>("ALL");
   const router = useRouter();
 
-  const fetchTransactions = async () => {
+  const fetchTransactions = useCallback(async (activeFilter: string) => {
     setLoading(true);
-    const res = await fetch(`/api/transactions?status=${filter}`);
-    const data = await res.json();
-    setTransactions(data);
-    setLoading(false);
-  };
+    try {
+      const res = await fetch(
+        `/api/transactions?status=${encodeURIComponent(activeFilter)}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        setTransactions(Array.isArray(data) ? data : []);
+      } else {
+        setTransactions([]);
+      }
+    } catch {
+      setTransactions([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    fetchTransactions();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter]);
+    fetchTransactions(filter);
+  }, [filter, fetchTransactions]);
 
   return (
     <div className="px-4 space-y-4">
@@ -69,10 +77,11 @@ export default function TransactionsClient() {
       </div>
 
       {/* Scrollable filter pills */}
-      <div className="filter-scroll -mx-4 px-4">
+      <div className="filter-scroll">
         {FILTERS.map((f) => (
           <button
             key={f.key}
+            type="button"
             onClick={() => setFilter(f.key)}
             className={cn(
               "px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all shrink-0",
@@ -150,7 +159,7 @@ export default function TransactionsClient() {
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate">
                     {transaction.category?.name || "Sem categoria"}
                     {" • "}
-                    {transaction.account.name}
+                    {transaction.account?.name || "Conta"}
                   </p>
                 </div>
 
@@ -204,8 +213,4 @@ function StatusBadge({ status }: { status: string }) {
       {labels[status] || status}
     </span>
   );
-}
-
-function cn(...classes: (string | undefined | false)[]) {
-  return classes.filter(Boolean).join(" ");
 }

@@ -79,7 +79,10 @@ export async function PUT(
       },
     });
 
-    if (!membership || membership.role !== "FAMILY_ADMIN") {
+    if (
+      !membership ||
+      (membership.role !== "ADMIN" && membership.role !== "FAMILY_ADMIN")
+    ) {
       return NextResponse.json(
         { error: "Sem permissão para editar esta família" },
         { status: 403 }
@@ -149,7 +152,10 @@ export async function DELETE(
       },
     });
 
-    if (!membership || membership.role !== "FAMILY_ADMIN") {
+    if (
+      !membership ||
+      (membership.role !== "ADMIN" && membership.role !== "FAMILY_ADMIN")
+    ) {
       return NextResponse.json(
         { error: "Sem permissão para excluir esta família" },
         { status: 403 }

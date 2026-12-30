@@ -29,12 +29,12 @@ export async function PUT(
       },
     });
 
-    if (!account || !account.family.members.length) {
+    if (!account) {
       return NextResponse.json({ error: "Conta não encontrada" }, { status: 404 });
     }
 
     const membership = account.family.members[0];
-    if (membership.role === "VIEWER") {
+    if (!membership || !["ADMIN", "FAMILY_ADMIN", "MEMBER"].includes(membership.role)) {
       return NextResponse.json(
         { error: "Sem permissão para editar" },
         { status: 403 }
@@ -42,7 +42,13 @@ export async function PUT(
     }
 
     const body = await request.json();
-    const validated = updateAccountSchema.parse(body);
+    const normalizedBody = {
+      ...body,
+      ...(body?.balance !== undefined && body?.balance !== null
+        ? { balance: body.balance === "" ? "0" : String(body.balance) }
+        : {}),
+    };
+    const validated = updateAccountSchema.parse(normalizedBody);
 
     const updated = await prisma.financialAccount.update({
       where: { id },
@@ -94,12 +100,12 @@ export async function DELETE(
       },
     });
 
-    if (!account || !account.family.members.length) {
+    if (!account) {
       return NextResponse.json({ error: "Conta não encontrada" }, { status: 404 });
     }
 
     const membership = account.family.members[0];
-    if (membership.role === "VIEWER") {
+    if (!membership || !["ADMIN", "FAMILY_ADMIN"].includes(membership.role)) {
       return NextResponse.json(
         { error: "Sem permissão para excluir" },
         { status: 403 }

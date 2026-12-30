@@ -17,6 +17,7 @@ export async function GET() {
         },
       },
       include: {
+        accounts: true,
         members: {
           include: {
             user: {
@@ -72,6 +73,7 @@ export async function POST(request: Request) {
         },
       },
       include: {
+        accounts: true,
         members: {
           include: {
             user: {
@@ -82,6 +84,12 @@ export async function POST(request: Request) {
                 image: true,
               },
             },
+          },
+        },
+        _count: {
+          select: {
+            accounts: true,
+            transactions: true,
           },
         },
       },

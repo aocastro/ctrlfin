@@ -23,15 +23,21 @@ export async function GET(request: Request) {
     });
 
     const familyIds = families.map((f) => f.id);
-    const where: any = { familyId: { in: familyIds } };
-    if (familyId) where.familyId = familyId;
-    if (type) where.type = type;
-    if (status) where.status = status;
+
+    if (familyId && !familyIds.includes(familyId)) {
+      return NextResponse.json({ error: "Sem permissão" }, { status: 403 });
+    }
+
+    const where: Record<string, unknown> = {
+      familyId: familyId ? familyId : { in: familyIds },
+    };
+    if (type && type !== "ALL") where.type = type;
+    if (status && status !== "ALL") where.status = status;
     if (categoryId) where.categoryId = categoryId;
-    if (month) {
-      const [year, m] = month.split("-").map(Number);
-      const start = new Date(year, m - 1, 1);
-      const end = new Date(year, m, 0, 23, 59, 59);
+    if (month && /^\d{4}-\d{2}/.test(month)) {
+      const [year, m] = month.slice(0, 7).split("-").map(Number);
+      const start = new Date(Date.UTC(year, m - 1, 1, 0, 0, 0, 0));
+      const end = new Date(Date.UTC(year, m, 0, 23, 59, 59, 999));
       where.dueDate = { gte: start, lte: end };
     }
     if (search) {
@@ -50,6 +56,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(transactions);
   } catch (error) {
+    console.error("List transactions error:", error);
     return NextResponse.json(
       { error: "Erro ao buscar transações" },
       { status: 500 }
@@ -65,7 +72,36 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { familyId, accountId, categoryId, description, amount, type, status, dueDate, paidDate, recurrence, notes, attachmentUrl } = body;
+    const {
+      familyId,
+      accountId,
+      categoryId,
+      description,
+      amount,
+      type,
+      status,
+      dueDate,
+      paidDate,
+      recurrence,
+      notes,
+      attachmentUrl,
+    } = body;
+
+    if (
+      !familyId ||
+      !accountId ||
+      !description ||
+      amount === undefined ||
+      amount === null ||
+      amount === "" ||
+      !type ||
+      !dueDate
+    ) {
+      return NextResponse.json(
+        { error: "Campos obrigatórios ausentes" },
+        { status: 400 }
+      );
+    }
 
     const member = await prisma.familyMember.findFirst({
       where: { familyId, userId: session.user.id },
@@ -75,20 +111,31 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Sem permissão" }, { status: 403 });
     }
 
+    const account = await prisma.financialAccount.findFirst({
+      where: { id: accountId, familyId },
+    });
+
+    if (!account) {
+      return NextResponse.json(
+        { error: "Conta inválida para esta família" },
+        { status: 400 }
+      );
+    }
+
     const transaction = await prisma.transaction.create({
       data: {
         familyId,
         accountId,
-        categoryId,
+        categoryId: categoryId ? categoryId : null,
         description,
-        amount: amount.toString(),
+        amount: String(amount),
         type,
         status: status || "PENDING",
         dueDate: new Date(dueDate),
         paidDate: paidDate ? new Date(paidDate) : null,
         recurrence: recurrence || "NONE",
-        notes,
-        attachmentUrl,
+        notes: notes || null,
+        attachmentUrl: attachmentUrl || null,
       },
       include: {
         account: true,
@@ -98,6 +145,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(transaction, { status: 201 });
   } catch (error) {
+    console.error("Create transaction error:", error);
     return NextResponse.json(
       { error: "Erro ao criar transação" },
       { status: 500 }

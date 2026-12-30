@@ -52,7 +52,6 @@ model User {
   accounts Account[]
   sessions Session[]
   familyMembers FamilyMember[]
-  invitations Invitation[] @relation("InvitedUser")
   createdInvitations Invitation[] @relation("InviterUser")
   createdFamilies Family[]
 
@@ -115,7 +114,6 @@ model Invitation {
 
   family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
   invitedBy User @relation("InviterUser", fields: [invitedById], references: [id], onDelete: Cascade)
-  user     User? @relation("InvitedUser", fields: [email], references: [email], onDelete: SetNull)
 
   @@map("invitations")
 }

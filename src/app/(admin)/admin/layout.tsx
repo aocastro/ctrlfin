@@ -1,6 +1,4 @@
-import AdminPage from "./page";
-
-export default function AdminLayout({
+export default function AdminSubLayout({
   children,
 }: {
   children: React.ReactNode;

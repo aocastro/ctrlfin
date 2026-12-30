@@ -33,17 +33,33 @@ export async function middleware(request: NextRequest) {
   });
 
   // Protected routes
-  const isOnDashboard = pathname.startsWith("/dashboard");
+  const matchesRoute = (route: string) =>
+    pathname === route || pathname.startsWith(`${route}/`);
+
+  const protectedRoutes = [
+    "/dashboard",
+    "/family",
+    "/accounts",
+    "/transactions",
+    "/reports",
+    "/profile",
+    "/admin",
+    "/users",
+    "/families",
+  ];
+  const adminRoutes = ["/admin", "/users", "/families"];
+
+  const isProtectedRoute = protectedRoutes.some(matchesRoute);
+  const isAdminRoute = adminRoutes.some(matchesRoute);
   const isOnLogin = pathname === "/login" || pathname === "/register";
-  const isOnAdmin = pathname.startsWith("/admin");
   const isAdmin = token?.role === "ADMIN";
 
   // Auth redirects for page routes
-  if ((isOnDashboard || isOnAdmin) && !isAuth) {
+  if (isProtectedRoute && !isAuth) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  if (isOnAdmin && !isAdmin) {
+  if (isAdminRoute && !isAdmin) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 

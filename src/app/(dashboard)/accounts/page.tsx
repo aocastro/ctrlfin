@@ -1,15 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Plus, Wallet, Trash2, Edit2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Account {
   id: string;
+  familyId?: string;
   name: string;
   type: string;
   balance: string;
-  color: string;
+  color: string | null;
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -22,6 +23,7 @@ const TYPE_LABELS: Record<string, string> = {
 
 export default function AccountsClient() {
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [familyId, setFamilyId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
@@ -32,37 +34,120 @@ export default function AccountsClient() {
     color: "#3B82F6",
   });
 
-  const fetchAccounts = async () => {
+  const fetchAccounts = useCallback(async (fid: string) => {
+    if (!fid) {
+      setAccounts([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    const res = await fetch("/api/accounts");
-    const data = await res.json();
-    setAccounts(data);
-    setLoading(false);
-  };
+    try {
+      const res = await fetch(`/api/accounts?familyId=${encodeURIComponent(fid)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setAccounts(Array.isArray(data) ? data : []);
+      } else {
+        setAccounts([]);
+      }
+    } catch {
+      setAccounts([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const init = async () => {
+      setLoading(true);
+      try {
+        const famRes = await fetch("/api/families");
+        if (!famRes.ok) {
+          if (!cancelled) {
+            setAccounts([]);
+            setLoading(false);
+          }
+          return;
+        }
+        const famData = await famRes.json();
+        const famList = Array.isArray(famData) ? famData : [];
+        if (cancelled) return;
+
+        if (famList.length > 0 && famList[0]?.id) {
+          const activeFid = famList[0].id as string;
+          setFamilyId(activeFid);
+          const accRes = await fetch(
+            `/api/accounts?familyId=${encodeURIComponent(activeFid)}`
+          );
+          if (!cancelled) {
+            if (accRes.ok) {
+              const accData = await accRes.json();
+              setAccounts(Array.isArray(accData) ? accData : []);
+            } else {
+              setAccounts([]);
+            }
+          }
+        } else {
+          setAccounts([]);
+        }
+      } catch {
+        if (!cancelled) {
+          setAccounts([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    init();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const method = editing ? "PUT" : "POST";
     const url = editing ? `/api/accounts/${editing.id}` : "/api/accounts";
 
+    const payload = editing
+      ? {
+          name: formData.name,
+          type: formData.type,
+          balance: String(formData.balance || "0"),
+          color: formData.color,
+        }
+      : {
+          familyId,
+          name: formData.name,
+          type: formData.type,
+          balance: String(formData.balance || "0"),
+          color: formData.color,
+        };
+
     const res = await fetch(url, {
       method,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...formData, balance: formData.balance || 0 }),
+      body: JSON.stringify(payload),
     });
 
     if (res.ok) {
       setShowForm(false);
       setEditing(null);
       setFormData({ name: "", type: "CHECKING", balance: "", color: "#3B82F6" });
-      fetchAccounts();
+      await fetchAccounts(familyId);
     }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm("Tem certeza que deseja excluir esta conta?")) return;
-    await fetch(`/api/accounts/${id}`, { method: "DELETE" });
-    fetchAccounts();
+    const res = await fetch(`/api/accounts/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      await fetchAccounts(familyId);
+    }
   };
 
   return (
@@ -215,89 +300,88 @@ export default function AccountsClient() {
         </div>
       ) : (
         <div className="space-y-2.5">
-          {accounts.map((account) => (
-            <div
-              key={account.id}
-              className={cn(
-                "rounded-2xl border p-4 transition-colors",
-                "bg-white border-gray-200",
-                "dark:bg-gray-800 dark:border-gray-700",
-                "hover:border-blue-200 dark:hover:border-blue-800"
-              )}
-            >
-              <div className="flex items-center gap-3">
-                {/* Color dot + wallet icon */}
-                <div
-                  className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-                  style={{ backgroundColor: `${account.color}18` }}
-                >
-                  <Wallet
-                    className="w-5 h-5"
-                    style={{ color: account.color }}
-                  />
-                </div>
+          {accounts.map((account) => {
+            const accColor = account.color || "#3B82F6";
+            return (
+              <div
+                key={account.id}
+                className={cn(
+                  "rounded-2xl border p-4 transition-colors",
+                  "bg-white border-gray-200",
+                  "dark:bg-gray-800 dark:border-gray-700",
+                  "hover:border-blue-200 dark:hover:border-blue-800"
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  {/* Color dot + wallet icon */}
+                  <div
+                    className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: `${accColor}18` }}
+                  >
+                    <Wallet
+                      className="w-5 h-5"
+                      style={{ color: accColor }}
+                    />
+                  </div>
 
-                {/* Info */}
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                    {account.name}
-                  </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                    {TYPE_LABELS[account.type] || account.type}
-                  </p>
-                </div>
+                  {/* Info */}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                      {account.name}
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                      {TYPE_LABELS[account.type] || account.type}
+                    </p>
+                  </div>
 
-                {/* Balance + actions */}
-                <div className="text-right shrink-0">
-                  <p className="text-sm font-semibold text-gray-900 dark:text-white">
-                    R${" "}
-                    {Number(account.balance).toLocaleString("pt-BR", {
-                      minimumFractionDigits: 2,
-                    })}
-                  </p>
-                  <div className="flex items-center gap-0.5 mt-1 justify-end">
-                    <button
-                      onClick={() => {
-                        setEditing(account);
-                        setFormData({
-                          name: account.name,
-                          type: account.type,
-                          balance: account.balance,
-                          color: account.color,
-                        });
-                        setShowForm(true);
-                      }}
-                      className={cn(
-                        "p-1.5 rounded-lg transition-colors",
-                        "text-gray-400 hover:text-blue-600 hover:bg-blue-50",
-                        "dark:hover:text-blue-400 dark:hover:bg-blue-900/25"
-                      )}
-                      aria-label="Editar"
-                    >
-                      <Edit2 className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(account.id)}
-                      className={cn(
-                        "p-1.5 rounded-lg transition-colors",
-                        "text-gray-400 hover:text-red-600 hover:bg-red-50",
-                        "dark:hover:text-red-400 dark:hover:bg-red-900/25"
-                      )}
-                      aria-label="Excluir"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                  {/* Balance + actions */}
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                      R${" "}
+                      {Number(account.balance ?? 0).toLocaleString("pt-BR", {
+                        minimumFractionDigits: 2,
+                      })}
+                    </p>
+                    <div className="flex items-center gap-0.5 mt-1 justify-end">
+                      <button
+                        onClick={() => {
+                          setEditing(account);
+                          setFormData({
+                            name: account.name,
+                            type: account.type,
+                            balance: String(account.balance ?? "0"),
+                            color: accColor,
+                          });
+                          setShowForm(true);
+                        }}
+                        className={cn(
+                          "p-1.5 rounded-lg transition-colors",
+                          "text-gray-400 hover:text-blue-600 hover:bg-blue-50",
+                          "dark:hover:text-blue-400 dark:hover:bg-blue-900/25"
+                        )}
+                        aria-label="Editar"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(account.id)}
+                        className={cn(
+                          "p-1.5 rounded-lg transition-colors",
+                          "text-gray-400 hover:text-red-600 hover:bg-red-50",
+                          "dark:hover:text-red-400 dark:hover:bg-red-900/25"
+                        )}
+                        aria-label="Excluir"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
   );
-}
-
-function cn(...classes: (string | undefined | false)[]) {
-  return classes.filter(Boolean).join(" ");
 }

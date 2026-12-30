@@ -1,14 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import {
   Plus,
   Users,
   Trash2,
-  Mail,
   Crown,
-  ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -27,21 +24,30 @@ interface Family {
   }>;
 }
 
+function isAdminRole(role: string): boolean {
+  return role === "ADMIN" || role === "FAMILY_ADMIN";
+}
+
 export default function FamilyClient() {
   const [families, setFamilies] = useState<Family[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [selectedFamily, setSelectedFamily] = useState<string | null>(null);
-  const router = useRouter();
+  const [inviteEmails, setInviteEmails] = useState<Record<string, string>>({});
 
   const fetchFamilies = async () => {
-    const res = await fetch("/api/families");
-    const data = await res.json();
-    setFamilies(data);
-    setLoading(false);
+    try {
+      const res = await fetch("/api/families");
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setFamilies(data);
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -59,31 +65,44 @@ export default function FamilyClient() {
     }
   };
 
-  const handleInvite = async (e: React.FormEvent) => {
+  const handleInvite = async (e: React.FormEvent, familyId: string) => {
     e.preventDefault();
-    await fetch(`/api/families/${selectedFamily}/invite`, {
+    const email = (inviteEmails[familyId] || "").trim();
+    if (!email) return;
+
+    const res = await fetch(`/api/families/${familyId}/invite`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: inviteEmail, role: "MEMBER" }),
+      body: JSON.stringify({ email, role: "MEMBER" }),
     });
-    setInviteEmail("");
-    alert("Convite enviado!");
+
+    if (res.ok) {
+      setInviteEmails((prev) => ({ ...prev, [familyId]: "" }));
+      alert("Convite enviado!");
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      alert(errData?.error || "Erro ao enviar convite");
+    }
   };
 
   const handleRemove = async (familyId: string, memberId: string) => {
     if (!confirm("Remover este membro?")) return;
-    await fetch(`/api/families/${familyId}/members`, {
+    const res = await fetch(`/api/families/${familyId}/members`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ memberId }),
     });
-    fetchFamilies();
+    if (res.ok) {
+      fetchFamilies();
+    }
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm("Excluir família? Esta ação não pode ser desfeita.")) return;
-    await fetch(`/api/families/${id}`, { method: "DELETE" });
-    fetchFamilies();
+    const res = await fetch(`/api/families/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      fetchFamilies();
+    }
   };
 
   useEffect(() => {
@@ -244,76 +263,84 @@ export default function FamilyClient() {
                   </h4>
                 </div>
                 <div className="space-y-1.5">
-                  {family.members.map((member) => (
-                    <div
-                      key={member.id}
-                      className={cn(
-                        "flex items-center justify-between rounded-xl px-3 py-2",
-                        "bg-gray-50 dark:bg-gray-700/40"
-                      )}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={cn(
-                            "w-8 h-8 rounded-full flex items-center justify-center shrink-0",
-                            "bg-blue-100 dark:bg-blue-900/30"
-                          )}
-                        >
-                          <span className="text-xs font-semibold text-blue-700 dark:text-blue-300">
-                            {member.user.name?.[0] || member.user.email[0].toUpperCase()}
-                          </span>
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                            {member.user.name || member.user.email}
-                          </p>
-                          <div className="flex items-center gap-1">
-                            {member.role === "ADMIN" && (
-                              <Crown className="w-3 h-3 text-amber-500 shrink-0" />
+                  {family.members.map((member) => {
+                    const memberIsAdmin = isAdminRole(member.role);
+                    return (
+                      <div
+                        key={member.id}
+                        className={cn(
+                          "flex items-center justify-between rounded-xl px-3 py-2",
+                          "bg-gray-50 dark:bg-gray-700/40"
+                        )}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div
+                            className={cn(
+                              "w-8 h-8 rounded-full flex items-center justify-center shrink-0",
+                              "bg-blue-100 dark:bg-blue-900/30"
                             )}
-                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                              {member.role === "ADMIN" ? "Administrador" : "Membro"}
+                          >
+                            <span className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+                              {member.user.name?.[0] ||
+                                member.user.email[0].toUpperCase()}
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                              {member.user.name || member.user.email}
                             </p>
+                            <div className="flex items-center gap-1">
+                              {memberIsAdmin && (
+                                <Crown className="w-3 h-3 text-amber-500 shrink-0" />
+                              )}
+                              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                                {memberIsAdmin ? "Administrador" : "Membro"}
+                              </p>
+                            </div>
                           </div>
                         </div>
+                        {!memberIsAdmin && (
+                          <button
+                            onClick={() => handleRemove(family.id, member.id)}
+                            className={cn(
+                              "p-1.5 rounded-lg transition-colors shrink-0 ml-2",
+                              "text-gray-400 hover:text-red-600 hover:bg-red-50",
+                              "dark:hover:text-red-400 dark:hover:bg-red-900/25"
+                            )}
+                            aria-label="Remover membro"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
-                      {member.role !== "ADMIN" && (
-                        <button
-                          onClick={() =>
-                            handleRemove(family.id, member.id)
-                          }
-                          className={cn(
-                            "p-1.5 rounded-lg transition-colors shrink-0 ml-2",
-                            "text-gray-400 hover:text-red-600 hover:bg-red-50",
-                            "dark:hover:text-red-400 dark:hover:bg-red-900/25"
-                          )}
-                          aria-label="Remover membro"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
               {/* Invite form */}
-              <form onSubmit={handleInvite} className="space-y-2">
+              <form
+                onSubmit={(e) => handleInvite(e, family.id)}
+                className="space-y-2"
+              >
                 <div className="flex gap-2">
                   <input
                     type="email"
                     placeholder="Convidar por e-mail"
-                    value={selectedFamily === family.id ? inviteEmail : ""}
-                    onChange={(e) => {
-                      setSelectedFamily(family.id);
-                      setInviteEmail(e.target.value);
-                    }}
+                    value={inviteEmails[family.id] || ""}
+                    onChange={(e) =>
+                      setInviteEmails((prev) => ({
+                        ...prev,
+                        [family.id]: e.target.value,
+                      }))
+                    }
                     className={cn(
                       "flex-1 px-4 py-2.5 rounded-xl border text-sm",
                       "border-gray-300 bg-white text-gray-900",
                       "dark:border-gray-600 dark:bg-gray-700 dark:text-white",
                       "focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition-all"
                     )}
+                    required
                   />
                   <button
                     type="submit"
@@ -333,8 +360,4 @@ export default function FamilyClient() {
       )}
     </div>
   );
-}
-
-function cn(...classes: (string | undefined | false)[]) {
-  return classes.filter(Boolean).join(" ");
 }

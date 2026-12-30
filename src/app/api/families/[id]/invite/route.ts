@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { auth, generateInviteToken } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { generateInviteToken } from "@/lib/auth";
 import { inviteMemberSchema } from "@/lib/validations";
+
+function isFamilyAdminRole(role?: string | null): boolean {
+  return role === "ADMIN" || role === "FAMILY_ADMIN";
+}
 
 // POST /api/families/[id]/invite
 export async function POST(
@@ -25,7 +28,7 @@ export async function POST(
       },
     });
 
-    if (!membership || membership.role !== "FAMILY_ADMIN") {
+    if (!membership || !isFamilyAdminRole(membership.role)) {
       return NextResponse.json(
         { error: "Sem permissão para convidar membros" },
         { status: 403 }
@@ -56,58 +59,50 @@ export async function POST(
       }
     }
 
-    // Check for existing pending invitation
-    const existingInvitation = await prisma.invitation.findFirst({
-      where: {
-        familyId,
-        email: validated.email,
-        expiresAt: { gt: new Date() },
-      },
-    });
-
-    if (existingInvitation) {
-      return NextResponse.json(
-        { error: "Convite pendente já enviado para este email" },
-        { status: 400 }
-      );
-    }
-
     const token = generateInviteToken();
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 7); // 7 days expiration
 
-    const invitation = await prisma.invitation.create({
-      data: {
+    const existingInvitation = await prisma.invitation.findFirst({
+      where: {
         familyId,
         email: validated.email,
-        role: validated.role,
-        token,
-        expiresAt,
-        invitedById: session.user.id,
-        ...(existingUser && { userId: existingUser.id }),
-      },
-      include: {
-        family: {
-          select: { id: true, name: true },
-        },
-        invitedBy: {
-          select: { name: true, email: true },
-        },
       },
     });
 
-    // TODO: Send invitation email
-
-    return NextResponse.json(
-      {
-        message: "Convite enviado com sucesso",
-        invitation,
-        ...(process.env.NODE_ENV === "development" && {
-          inviteUrl: `${process.env.NEXTAUTH_URL}/invite/${token}`,
-        }),
+    const includeRelations = {
+      family: {
+        select: { id: true, name: true },
       },
-      { status: 201 }
-    );
+      invitedBy: {
+        select: { name: true, email: true },
+      },
+    };
+
+    const invitation = existingInvitation
+      ? await prisma.invitation.update({
+          where: { id: existingInvitation.id },
+          data: {
+            role: validated.role,
+            token,
+            expiresAt,
+            invitedById: session.user.id,
+          },
+          include: includeRelations,
+        })
+      : await prisma.invitation.create({
+          data: {
+            familyId,
+            email: validated.email,
+            role: validated.role,
+            token,
+            expiresAt,
+            invitedById: session.user.id,
+          },
+          include: includeRelations,
+        });
+
+    return NextResponse.json({ invitation }, { status: 201 });
   } catch (error) {
     console.error("Invite error:", error);
     if (error instanceof Error && error.name === "ZodError") {

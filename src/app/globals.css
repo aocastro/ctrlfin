@@ -10,6 +10,9 @@
   --card: 255 255 255;
   --card-foreground: 15 23 42;
 
+  --popover: 255 255 255;
+  --popover-foreground: 15 23 42;
+
   --primary: 37 99 235;        /* blue-600 */
   --primary-foreground: 255 255 255;
 
@@ -39,6 +42,9 @@
   --card: 15 23 42;           /* slate-800 */
   --card-foreground: 248 250 252;
 
+  --popover: 15 23 42;        /* slate-800 */
+  --popover-foreground: 248 250 252;
+
   --primary: 59 130 246;      /* blue-500 */
   --primary-foreground: 255 255 255;
 
@@ -60,6 +66,13 @@
 }
 
 /* ─── Base ─────────────────────────────────────────────────────────────────── */
+@layer base {
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+}
+
 body {
   color: rgb(var(--foreground));
   background: rgb(var(--background));
