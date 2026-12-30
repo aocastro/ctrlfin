@@ -1,3 +1,5 @@
 import { authOptions, handlers } from "@/lib/auth";
 
-export { authOptions, handlers as GET, handlers as POST };
+export { authOptions };
+export const GET = handlers.GET;
+export const POST = handlers.POST;
