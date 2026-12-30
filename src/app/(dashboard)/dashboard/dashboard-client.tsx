@@ -32,9 +32,12 @@ export default function DashboardClient({ userId }: { userId: string }) {
 
   useEffect(() => {
     fetch("/api/families")
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load families");
+        return res.json();
+      })
       .then((data) => {
-        setFamilies(data);
+        setFamilies(Array.isArray(data) ? data : []);
         setLoading(false);
       })
       .catch(() => setLoading(false));
