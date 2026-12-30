@@ -46,7 +46,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
   const totalBalance = (families ?? []).reduce(
     (sum, f) =>
       sum +
-      (f.accounts ?? []).reduce((accSum, a) => accSum + Number(a.balance ?? 0), 0),
+      (f.accounts ?? []).reduce((accSum, a) => accSum + Number(a.balance ?? 0 ?? 0), 0),
     0
   );
 
@@ -133,7 +133,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
 
       {/* Families */}
       <div className="space-y-3">
-        {families.map((family) => (
+        {(families ?? []).map((family) => (
           <div
             key={family.id}
             className={cn(
@@ -171,16 +171,16 @@ export default function DashboardClient({ userId }: { userId: string }) {
               <div className="flex items-center justify-between text-sm">
                 <span className="text-gray-500 dark:text-gray-400">Membros</span>
                 <span className="font-semibold text-gray-900 dark:text-white">
-                  {family.members.length}
+                  {(family.members ?? []).length}
                 </span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-gray-500 dark:text-gray-400">Contas</span>
                 <span className="font-semibold text-gray-900 dark:text-white">
-                  {family.accounts.length}
+                  {(family.accounts ?? []).length}
                 </span>
               </div>
-              {family.accounts.length > 0 && (
+              {(family.accounts ?? []).length > 0 && (
                 <div
                   className={cn(
                     "pt-3 border-t space-y-2",
@@ -195,7 +195,7 @@ export default function DashboardClient({ userId }: { userId: string }) {
                       <div className="flex items-center gap-2.5">
                         <div
                           className="w-3 h-3 rounded-full shrink-0"
-                          style={{ backgroundColor: account.color }}
+                          style={{ backgroundColor: account.color ?? "#3b82f6" }}
                         />
                         <span className="text-sm text-gray-700 dark:text-gray-300 truncate">
                           {account.name}
