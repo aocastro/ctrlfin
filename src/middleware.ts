@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { auth } from "@/lib/auth";
+import { getToken } from "next-auth/jwt";
 
 export async function middleware(request: NextRequest) {
-  const session = await auth();
-  const token = session?.user
-    ? {
-        ...session.user,
-        role: (session.user as any).role,
-      }
-    : null;
+  const token = await getToken({
+    req: request,
+    secret: process.env.AUTH_SECRET,
+  });
 
   const isAuth = !!token;
   const pathname = request.nextUrl.pathname;
