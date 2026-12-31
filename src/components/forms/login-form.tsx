@@ -98,9 +98,17 @@ export default function LoginForm() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Senha
-          </label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              Senha
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-700"
+            >
+              Esqueceu a senha?
+            </Link>
+          </div>
           <input
             type="password"
             value={password}

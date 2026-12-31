@@ -48,11 +48,18 @@ export async function middleware(request: NextRequest) {
     "/families",
   ];
   const adminRoutes = ["/admin", "/users", "/families"];
+  const publicPageRoutes = ["/invite", "/forgot-password", "/reset-password"];
 
+  const isPublicPage = publicPageRoutes.some(matchesRoute);
   const isProtectedRoute = protectedRoutes.some(matchesRoute);
   const isAdminRoute = adminRoutes.some(matchesRoute);
   const isOnLogin = pathname === "/login" || pathname === "/register";
   const isAdmin = token?.role === "ADMIN";
+
+  // Public page routes (accessible to both guests and authenticated users)
+  if (isPublicPage) {
+    return NextResponse.next();
+  }
 
   // Auth redirects for page routes
   if (isProtectedRoute && !isAuth) {

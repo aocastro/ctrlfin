@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -12,9 +12,11 @@ export async function GET(
       return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
     }
 
+    const { id } = await params;
+
     const budget = await prisma.budget.findFirst({
       where: {
-        id: params.id,
+        id,
         family: {
           members: { some: { userId: session.user.id } },
         },
@@ -37,7 +39,7 @@ export async function GET(
 
 export async function PUT(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -45,12 +47,13 @@ export async function PUT(
       return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
     }
 
+    const { id } = await params;
     const body = await request.json();
     const { amount } = body;
 
     const budget = await prisma.budget.findFirst({
       where: {
-        id: params.id,
+        id,
         family: {
           members: { some: { userId: session.user.id } },
         },
@@ -62,7 +65,7 @@ export async function PUT(
     }
 
     const updated = await prisma.budget.update({
-      where: { id: params.id },
+      where: { id },
       data: { amount: amount.toString() },
       include: { category: true },
     });
@@ -78,7 +81,7 @@ export async function PUT(
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -86,9 +89,11 @@ export async function DELETE(
       return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
     }
 
+    const { id } = await params;
+
     const budget = await prisma.budget.findFirst({
       where: {
-        id: params.id,
+        id,
         family: {
           members: { some: { userId: session.user.id } },
         },
@@ -99,7 +104,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Orçamento não encontrado" }, { status: 404 });
     }
 
-    await prisma.budget.delete({ where: { id: params.id } });
+    await prisma.budget.delete({ where: { id } });
 
     return NextResponse.json({ success: true });
   } catch (error) {

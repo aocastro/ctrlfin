@@ -10,6 +10,16 @@ import {
   ArrowLeft,
   Loader2,
 } from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from "recharts";
 import { cn } from "@/lib/utils";
 
 interface CategoryBreakdownItem {
@@ -36,6 +46,13 @@ interface ReportData {
   balance?: number;
   byCategory: Record<string, CategoryBreakdownItem | number>;
   transactions: ReportTransaction[];
+}
+
+interface ComparisonPoint {
+  month: string;
+  income: number;
+  expense: number;
+  balance: number;
 }
 
 const PT_MONTHS = [
@@ -70,6 +87,7 @@ function getCurrentYearMonth(): string {
 
 export default function ReportsClient() {
   const [report, setReport] = useState<ReportData | null>(null);
+  const [comparison, setComparison] = useState<ComparisonPoint[]>([]);
   const [familyId, setFamilyId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -83,13 +101,50 @@ export default function ReportsClient() {
       if (fid) params.set("familyId", fid);
       const res = await fetch(`/api/reports/monthly?${params.toString()}`);
       if (res.ok) {
-        const data = await res.json();
+        const data = (await res.json()) as ReportData;
         setReport(data);
+
+        if (fid) {
+          const [y, m] = targetMonth.split("-").map(Number);
+          const startDate = new Date(Date.UTC(y, m - 6, 1));
+          const startMonth = `${startDate.getUTCFullYear()}-${String(startDate.getUTCMonth() + 1).padStart(2, "0")}`;
+          const cmpRes = await fetch(
+            `/api/reports/comparison?familyId=${encodeURIComponent(fid)}&startMonth=${encodeURIComponent(startMonth)}&endMonth=${encodeURIComponent(targetMonth)}`
+          );
+          if (cmpRes.ok) {
+            const cmpData = (await cmpRes.json()) as ComparisonPoint[];
+            setComparison(Array.isArray(cmpData) ? cmpData : []);
+          } else {
+            setComparison([
+              {
+                month: targetMonth,
+                income: Number(data.totalIncome) || 0,
+                expense: Number(data.totalExpense) || 0,
+                balance:
+                  (Number(data.totalIncome) || 0) -
+                  (Number(data.totalExpense) || 0),
+              },
+            ]);
+          }
+        } else {
+          setComparison([
+            {
+              month: targetMonth,
+              income: Number(data.totalIncome) || 0,
+              expense: Number(data.totalExpense) || 0,
+              balance:
+                (Number(data.totalIncome) || 0) -
+                (Number(data.totalExpense) || 0),
+            },
+          ]);
+        }
       } else {
         setReport(null);
+        setComparison([]);
       }
     } catch {
       setReport(null);
+      setComparison([]);
     } finally {
       setLoading(false);
       setGenerating(false);
@@ -374,6 +429,62 @@ export default function ReportsClient() {
                   maximumFractionDigits: 2,
                 })}
               </p>
+            </div>
+          </div>
+
+          {/* Recharts BarChart */}
+          <div
+            className={cn(
+              "rounded-2xl border p-5",
+              "bg-white border-gray-200",
+              "dark:bg-gray-800 dark:border-gray-700"
+            )}
+          >
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">
+              Comparativo Receitas vs Despesas
+            </h3>
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={
+                    comparison.length > 0
+                      ? comparison
+                      : [
+                          {
+                            month: month || "Mês",
+                            income: Number(report.totalIncome) || 0,
+                            expense: Number(report.totalExpense) || 0,
+                          },
+                        ]
+                  }
+                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip
+                    formatter={(value: number | string) =>
+                      `R$ ${Number(value || 0).toLocaleString("pt-BR", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}`
+                    }
+                  />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar
+                    dataKey="income"
+                    name="Receitas"
+                    fill="#10b981"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="expense"
+                    name="Despesas"
+                    fill="#ef4444"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
             </div>
           </div>
 

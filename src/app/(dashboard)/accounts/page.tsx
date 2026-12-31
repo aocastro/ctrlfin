@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Plus, Wallet, Trash2, Edit2 } from "lucide-react";
+import { Plus, Wallet, Trash2, Edit2, ArrowLeftRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Account {
@@ -26,6 +26,17 @@ export default function AccountsClient() {
   const [familyId, setFamilyId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [showTransfer, setShowTransfer] = useState(false);
+  const [transferLoading, setTransferLoading] = useState(false);
+  const [transferFeedback, setTransferFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [transferData, setTransferData] = useState({
+    fromAccountId: "",
+    toAccountId: "",
+    amount: "",
+  });
   const [editing, setEditing] = useState<Account | null>(null);
   const [formData, setFormData] = useState({
     name: "",
@@ -165,32 +176,237 @@ export default function AccountsClient() {
     }
   };
 
+  const handleTransfer = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setTransferFeedback(null);
+    setTransferLoading(true);
+    try {
+      const res = await fetch("/api/accounts/transfer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fromAccountId: transferData.fromAccountId,
+          toAccountId: transferData.toAccountId,
+          amount: Number(transferData.amount),
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setTransferFeedback({
+          type: "error",
+          text: data.error || "Não foi possível realizar a transferência.",
+        });
+        return;
+      }
+      setTransferFeedback({
+        type: "success",
+        text: "Transferência realizada com sucesso!",
+      });
+      setTransferData({ fromAccountId: "", toAccountId: "", amount: "" });
+      setShowTransfer(false);
+      await fetchAccounts(familyId, false);
+    } catch {
+      setTransferFeedback({
+        type: "error",
+        text: "Erro de conexão ao transferir.",
+      });
+    } finally {
+      setTransferLoading(false);
+    }
+  };
+
   return (
     <div className="px-4 space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
           Contas
         </h1>
-        <button
-          onClick={() => {
-            setShowForm(!showForm);
-            setEditing(null);
-            setFormData({
-              name: "",
-              type: "CHECKING",
-              balance: "",
-              color: "#3B82F6",
-            });
-          }}
-          className={cn(
-            "p-2.5 rounded-xl transition-all active:scale-90",
-            "bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20"
-          )}
-          aria-label="Nova conta"
-        >
-          <Plus className="w-5 h-5" />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const nextShow = !showTransfer;
+              setShowTransfer(nextShow);
+              setShowForm(false);
+              setEditing(null);
+              setTransferFeedback(null);
+              if (nextShow && accounts.length >= 2) {
+                setTransferData({
+                  fromAccountId: accounts[0].id,
+                  toAccountId: accounts[1].id,
+                  amount: "",
+                });
+              }
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all active:scale-95",
+              "bg-white border border-gray-200 text-gray-700 hover:bg-gray-50",
+              "dark:bg-gray-800 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-700"
+            )}
+            aria-label="Transferir entre contas"
+          >
+            <ArrowLeftRight className="w-4 h-4" />
+            <span className="hidden sm:inline">Transferir</span>
+          </button>
+          <button
+            onClick={() => {
+              setShowForm(!showForm);
+              setShowTransfer(false);
+              setEditing(null);
+              setFormData({
+                name: "",
+                type: "CHECKING",
+                balance: "",
+                color: "#3B82F6",
+              });
+            }}
+            className={cn(
+              "p-2.5 rounded-xl transition-all active:scale-90",
+              "bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20"
+            )}
+            aria-label="Nova conta"
+          >
+            <Plus className="w-5 h-5" />
+          </button>
+        </div>
       </div>
+
+      {transferFeedback && (
+        <div
+          role={transferFeedback.type === "error" ? "alert" : "status"}
+          className={cn(
+            "px-4 py-3 rounded-xl text-sm border",
+            transferFeedback.type === "success"
+              ? "bg-green-50 border-green-200 text-green-700 dark:bg-green-900/20 dark:border-green-800 dark:text-green-400"
+              : "bg-red-50 border-red-200 text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400"
+          )}
+        >
+          {transferFeedback.text}
+        </div>
+      )}
+
+      {/* Transfer Form */}
+      {showTransfer && (
+        <form
+          onSubmit={handleTransfer}
+          className={cn(
+            "rounded-2xl border p-5 space-y-4 animate-fade-in",
+            "bg-white border-gray-200",
+            "dark:bg-gray-800 dark:border-gray-700"
+          )}
+        >
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-white">
+            Transferir entre Contas
+          </h3>
+          {accounts.length < 2 ? (
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              Cadastre pelo menos duas contas para realizar uma transferência.
+            </p>
+          ) : (
+            <>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                  Conta de origem
+                </label>
+                <select
+                  value={transferData.fromAccountId}
+                  onChange={(e) =>
+                    setTransferData({
+                      ...transferData,
+                      fromAccountId: e.target.value,
+                    })
+                  }
+                  required
+                  className={cn(
+                    "w-full px-4 py-2.5 rounded-xl border text-sm",
+                    "border-gray-300 bg-white text-gray-900",
+                    "dark:border-gray-600 dark:bg-gray-700 dark:text-white",
+                    "focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition-all"
+                  )}
+                >
+                  <option value="">Selecione...</option>
+                  {accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                  Conta de destino
+                </label>
+                <select
+                  value={transferData.toAccountId}
+                  onChange={(e) =>
+                    setTransferData({
+                      ...transferData,
+                      toAccountId: e.target.value,
+                    })
+                  }
+                  required
+                  className={cn(
+                    "w-full px-4 py-2.5 rounded-xl border text-sm",
+                    "border-gray-300 bg-white text-gray-900",
+                    "dark:border-gray-600 dark:bg-gray-700 dark:text-white",
+                    "focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition-all"
+                  )}
+                >
+                  <option value="">Selecione...</option>
+                  {accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+                  Valor (R$)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="0,00"
+                  value={transferData.amount}
+                  onChange={(e) =>
+                    setTransferData({ ...transferData, amount: e.target.value })
+                  }
+                  required
+                  className={cn(
+                    "w-full px-4 py-2.5 rounded-xl border text-sm",
+                    "border-gray-300 bg-white text-gray-900",
+                    "dark:border-gray-600 dark:bg-gray-700 dark:text-white",
+                    "focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 outline-none transition-all"
+                  )}
+                />
+              </div>
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={transferLoading}
+                  className="flex-1 bg-blue-600 text-white py-2.5 rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all font-medium text-sm flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                  {transferLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Confirmar Transferência
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowTransfer(false)}
+                  className={cn(
+                    "px-5 py-2.5 rounded-xl text-sm font-medium transition-colors",
+                    "border border-gray-300 text-gray-700 hover:bg-gray-50",
+                    "dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                  )}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </>
+          )}
+        </form>
+      )}
 
       {/* Form */}
       {showForm && (

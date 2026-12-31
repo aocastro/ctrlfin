@@ -29,8 +29,10 @@ export const authOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Senha", type: "password" },
       },
-      async authorize(credentials: { email?: string; password?: string } | undefined) {
-        if (!credentials?.email || !credentials?.password) return null;
+      async authorize(credentials: Partial<Record<"email" | "password", unknown>> | undefined) {
+        if (typeof credentials?.email !== "string" || typeof credentials?.password !== "string") {
+          return null;
+        }
 
         const user = await prisma.user.findUnique({
           where: { email: credentials.email },

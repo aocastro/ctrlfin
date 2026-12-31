@@ -8,3 +8,14 @@ build
 *.tsbuildinfo
 next-env.d.ts
 .env*
+.maestri/
+
+# Capacitor / Native build artifacts
+android/app/build
+android/.gradle
+android/local.properties
+ios/App/Pods
+ios/App/build
+*.apk
+*.aab
+*.ipa

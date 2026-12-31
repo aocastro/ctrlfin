@@ -3,7 +3,17 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Wallet, TrendingUp, Users, ArrowRight } from "lucide-react";
+import {
+  Plus,
+  Wallet,
+  TrendingUp,
+  Users,
+  ArrowRight,
+  Tag,
+  PiggyBank,
+  FileSpreadsheet,
+  Loader2,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface FamilyAccount {
@@ -41,7 +51,52 @@ function parseBalance(value: string | number | null | undefined): number {
 export default function DashboardClient({ userId: _userId }: { userId: string }) {
   const [families, setFamilies] = useState<Family[]>([]);
   const [loading, setLoading] = useState(true);
+  const [seeding, setSeeding] = useState(false);
+  const [seedFeedback, setSeedFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
   const router = useRouter();
+
+  const handleImport2027 = async () => {
+    setSeeding(true);
+    setSeedFeedback(null);
+    try {
+      const res = await fetch("/api/families/seed-2027", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          families[0]?.id ? { familyId: families[0].id } : {}
+        ),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        createdCount?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        setSeedFeedback({
+          type: "error",
+          text: data.error || "Não foi possível importar a Planilha 2027.",
+        });
+        return;
+      }
+      const count = data.createdCount ?? 0;
+      setSeedFeedback({
+        type: "success",
+        text:
+          count > 0
+            ? `Planilha 2027 importada: ${count} lançamento(s) criado(s).`
+            : "Planilha 2027 já está importada.",
+      });
+    } catch {
+      setSeedFeedback({
+        type: "error",
+        text: "Erro de conexão ao importar Planilha 2027.",
+      });
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -331,8 +386,8 @@ export default function DashboardClient({ userId: _userId }: { userId: string })
           href="/transactions/new"
           className={cn(
             "flex flex-col items-center justify-center gap-2.5 p-5 rounded-2xl transition-all active:scale-[0.97]",
-            "bg-white border border-gray-200 shadow-sm",
-            "dark:bg-gray-800 dark:border-gray-700",
+            "bg-white border border-gray-200 shadow-sm text-gray-700",
+            "dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300",
             "hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md"
           )}
         >
@@ -347,8 +402,8 @@ export default function DashboardClient({ userId: _userId }: { userId: string })
           href="/accounts"
           className={cn(
             "flex flex-col items-center justify-center gap-2.5 p-5 rounded-2xl transition-all active:scale-[0.97]",
-            "bg-white border border-gray-200 shadow-sm",
-            "dark:bg-gray-800 dark:border-gray-700",
+            "bg-white border border-gray-200 shadow-sm text-gray-700",
+            "dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300",
             "hover:border-green-300 dark:hover:border-green-800 hover:shadow-md"
           )}
         >
@@ -359,7 +414,73 @@ export default function DashboardClient({ userId: _userId }: { userId: string })
             Contas
           </span>
         </Link>
+        <Link
+          href="/categories"
+          className={cn(
+            "flex flex-col items-center justify-center gap-2.5 p-5 rounded-2xl transition-all active:scale-[0.97]",
+            "bg-white border border-gray-200 shadow-sm text-gray-700",
+            "dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300",
+            "hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-md"
+          )}
+        >
+          <div className="w-10 h-10 bg-purple-50 dark:bg-purple-900/30 rounded-xl flex items-center justify-center">
+            <Tag className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+          </div>
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            Categorias
+          </span>
+        </Link>
+        <Link
+          href="/budgets"
+          className={cn(
+            "flex flex-col items-center justify-center gap-2.5 p-5 rounded-2xl transition-all active:scale-[0.97]",
+            "bg-white border border-gray-200 shadow-sm text-gray-700",
+            "dark:bg-gray-800 dark:border-gray-700 dark:text-gray-300",
+            "hover:border-amber-300 dark:hover:border-amber-700 hover:shadow-md"
+          )}
+        >
+          <div className="w-10 h-10 bg-amber-50 dark:bg-amber-900/30 rounded-xl flex items-center justify-center">
+            <PiggyBank className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+          </div>
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            Orçamentos
+          </span>
+        </Link>
       </div>
+
+      {/* Import 2027 Spreadsheet */}
+      <button
+        type="button"
+        onClick={() => void handleImport2027()}
+        disabled={seeding}
+        className={cn(
+          "w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl text-sm font-medium transition-all",
+          "bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100",
+          "dark:bg-indigo-900/25 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-900/40",
+          "disabled:opacity-50 disabled:cursor-not-allowed"
+        )}
+      >
+        {seeding ? (
+          <Loader2 className="w-4 h-4 animate-spin" />
+        ) : (
+          <FileSpreadsheet className="w-4 h-4" />
+        )}
+        Importar Planilha 2027
+      </button>
+
+      {seedFeedback && (
+        <div
+          role={seedFeedback.type === "error" ? "alert" : "status"}
+          className={cn(
+            "px-4 py-3 rounded-xl text-sm border",
+            seedFeedback.type === "success"
+              ? "bg-green-50 border-green-200 text-green-700 dark:bg-green-900/20 dark:border-green-800 dark:text-green-400"
+              : "bg-red-50 border-red-200 text-red-700 dark:bg-red-900/20 dark:border-red-800 dark:text-red-400"
+          )}
+        >
+          {seedFeedback.text}
+        </div>
+      )}
     </div>
   );
 }

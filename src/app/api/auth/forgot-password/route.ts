@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { generateInviteToken } from "@/lib/auth";
+import { sendPasswordResetEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 import { forgotPasswordSchema } from "@/lib/validations";
 
@@ -35,6 +36,11 @@ export async function POST(request: Request) {
           token,
           expires,
         },
+      });
+
+      await sendPasswordResetEmail({
+        to: user.email,
+        token,
       });
     }
 

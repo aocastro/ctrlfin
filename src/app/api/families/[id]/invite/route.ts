@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth, generateInviteToken } from "@/lib/auth";
+import { sendFamilyInviteEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 import { inviteMemberSchema } from "@/lib/validations";
 
@@ -102,7 +103,21 @@ export async function POST(
           include: includeRelations,
         });
 
-    return NextResponse.json({ invitation }, { status: 201 });
+    const emailResult = await sendFamilyInviteEmail({
+      to: validated.email,
+      familyName: invitation.family.name,
+      inviterName: invitation.invitedBy.name || invitation.invitedBy.email,
+      token: invitation.token,
+    });
+
+    return NextResponse.json(
+      {
+        invitation,
+        inviteUrl: emailResult.previewUrl,
+        emailSent: emailResult.sent,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Invite error:", error);
     if (error instanceof Error && error.name === "ZodError") {
