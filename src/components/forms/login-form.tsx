@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 
 function SearchParamsErrorAlert({ hidden }: { hidden: boolean }) {
@@ -24,6 +24,7 @@ function SearchParamsErrorAlert({ hidden }: { hidden: boolean }) {
 }
 
 export default function LoginForm() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -35,12 +36,19 @@ export default function LoginForm() {
     setError("");
 
     try {
-      await signIn("credentials", {
+      const result = await signIn("credentials", {
         email,
         password,
-        redirect: true,
-        callbackUrl: "/dashboard",
+        redirect: false,
       });
+
+      if (!result || result.error) {
+        setError("E-mail ou senha inválidos");
+        return;
+      }
+
+      router.push("/dashboard");
+      router.refresh();
     } catch {
       setError("E-mail ou senha inválidos");
     } finally {

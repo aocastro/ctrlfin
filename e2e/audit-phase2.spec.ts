@@ -39,15 +39,9 @@ test.describe('CtrlFin Phase 2 Features E2E Audit', () => {
     await loginAsAdmin(page);
     sharedCookies = await context.cookies();
 
-    // Record the first family returned by /api/families (what UI pages select by default)
-    const famRes = await page.request.get(`${BASE_URL}/api/families`);
-    expect(famRes.status()).toBe(200);
-    const families = (await famRes.json()) as Array<{ id: string; name: string }>;
-    if (Array.isArray(families) && families[0]?.id) {
-      activeUiFamilyId = families[0].id;
-    }
-
-    // Create a dedicated temporary family for invite & seed-2027 tests (deleted in afterAll)
+    // Create a dedicated temporary family for Phase 2 E2E audit (deleted in afterAll).
+    // Because GET /api/families orders by createdAt desc, this newest family is also
+    // the default family selected by /categories, /budgets, /accounts, and /transactions!
     tempFamilyName = `Phase2 E2E Temp ${Date.now()}`;
     const createFamRes = await page.request.post(`${BASE_URL}/api/families`, {
       data: { name: tempFamilyName, description: 'Temporary family for Phase 2 E2E audit' },
@@ -55,9 +49,7 @@ test.describe('CtrlFin Phase 2 Features E2E Audit', () => {
     expect(createFamRes.status()).toBe(201);
     const createdFam = (await createFamRes.json()) as { id: string };
     tempFamilyId = createdFam.id;
-    if (!activeUiFamilyId) {
-      activeUiFamilyId = tempFamilyId;
-    }
+    activeUiFamilyId = tempFamilyId;
 
     console.log(`[PHASE2 SETUP] tempFamilyId=${tempFamilyId}, activeUiFamilyId=${activeUiFamilyId}`);
     await context.close();
